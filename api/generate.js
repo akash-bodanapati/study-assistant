@@ -101,7 +101,7 @@ export default async function handler(req, res) {
     let parsed;
     try {
       parsed = JSON.parse(rawText);
-    } catch (parseErr) {
+    } catch {
       console.error('Gemini returned non-JSON response:', rawText.slice(0, 200));
       return res.status(502).json({
         error: 'The AI returned a response that could not be parsed as JSON. Please try again.',

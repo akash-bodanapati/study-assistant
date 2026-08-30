@@ -13,12 +13,14 @@ const API_TIMEOUT_MS = 20_000; // 20 seconds client-side timeout
 
 /**
  * Calls the backend /api/generate endpoint.
+ * Includes automatic retry with exponential backoff for transient failures (e.g., rate limits).
  *
  * @param {string} text   The user's notes or topic text
  * @param {AbortSignal} [signal]  AbortSignal from the caller's AbortController
+ * @param {number} [retryCount=0] Current retry attempt
  * @returns {Promise<{ data?: object, error?: string, isTimeout?: boolean, isCancelled?: boolean }>}
  */
-export async function generateStudySet(text, signal) {
+export async function generateStudySet(text, signal, retryCount = 0) {
   let timeoutId;
 
   // Internal controller for the 20-second client-side timeout
@@ -54,6 +56,14 @@ export async function generateStudySet(text, signal) {
       } catch {
         // ignore parse failure on error body
       }
+      
+      // Retry logic for transient errors (e.g. 429 Too Many Requests, 502 Bad Gateway)
+      if ((response.status === 429 || response.status === 502) && retryCount < 2) {
+        const backoffMs = Math.pow(2, retryCount) * 1000;
+        await new Promise(resolve => setTimeout(resolve, backoffMs));
+        return generateStudySet(text, signal, retryCount + 1);
+      }
+      
       return { error: errorMsg };
     }
 
